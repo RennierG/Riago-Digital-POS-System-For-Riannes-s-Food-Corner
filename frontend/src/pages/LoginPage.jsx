@@ -56,11 +56,11 @@ const LoginPage = () => {
         if (registering) return
         setRegistering(true)
         clear()
-        const reg = { firstName, lastName, email: regEmail, phone, barangayStreet: barangay, city, province, password: regPass }
-        if (!reg.firstName || !reg.lastName) return showMessage('Please enter your first name and last name.')
-        if (!/^\d{11}$/.test(reg.phone)) return showMessage('Contact number must be exactly 11 digits (e.g. 09123456789).')
-        if (!reg.barangayStreet || !reg.city || !reg.province) return showMessage('Please complete your address.')
         try {
+            const reg = { firstName, lastName, email: regEmail, phone, barangayStreet: barangay, city, province, password: regPass }
+            if (!reg.firstName || !reg.lastName) return showMessage('Please enter your first name and last name.')
+            if (!/^\d{11}$/.test(reg.phone)) return showMessage('Contact number must be exactly 11 digits (e.g. 09123456789).')
+            if (!reg.barangayStreet || !reg.city || !reg.province) return showMessage('Please complete your address.')
             const result = await api.post('/auth/register/request-otp', reg)
             setPendingReg(reg)
             setPendingEmail(reg.email)
@@ -84,6 +84,7 @@ const LoginPage = () => {
             setTimeout(() => navigate('/customer'), 500)
         } catch (e) {
             showMessage(e.message)
+        } finally {
             setVerifying(false)
         }
     }

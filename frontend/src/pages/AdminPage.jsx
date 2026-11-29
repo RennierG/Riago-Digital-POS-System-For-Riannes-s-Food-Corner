@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import React from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useApp } from '../context/AppContext.jsx'
 
@@ -46,6 +47,36 @@ const AdminPage = () => {
     const [addForm, setAddForm] = useState({ name: '', category: 'Korean', price: '', stock: 0, description: '', image: null })
     const [addMsg, setAddMsg] = useState('')
     const [showAdd, setShowAdd] = useState(false)
+
+    // Inline edit state
+    const [editId, setEditId] = useState(null)
+    const [editForm, setEditForm] = useState({ name: '', category: '', price: '', description: '' })
+    const [editMsg, setEditMsg] = useState('')
+
+    const startEdit = (m) => {
+        setEditId(m.id)
+        setEditForm({ name: m.name, category: m.category || 'Korean', price: m.price, description: m.desc || '' })
+        setEditMsg('')
+    }
+
+    const cancelEdit = () => { setEditId(null); setEditMsg('') }
+
+    const handleEdit = async () => {
+        const price = Number(editForm.price)
+        if (!editForm.name.trim()) return setEditMsg('Food name is required.')
+        if (!Number.isFinite(price) || price <= 0 || price > 9999) return setEditMsg('Enter a valid price (₱1 – ₱9,999).')
+        try {
+            await api.put(`/menu/${editId}`, {
+                name: editForm.name.trim(),
+                price,
+                category: editForm.category.trim() || 'Korean',
+                description: editForm.description.trim(),
+                emoji: menu.find((m) => m.id === editId)?.emoji || '🍽️'
+            })
+            await refresh('admin')
+            cancelEdit()
+        } catch (e) { setEditMsg(e.message) }
+    }
 
     // Account Management tabs
     const [accountTab, setAccountTab] = useState('create')
@@ -204,27 +235,49 @@ const AdminPage = () => {
                                             <thead><tr><th>Food Item</th><th>Category</th><th>Price</th><th>Stock</th><th>Availability</th><th>Actions</th></tr></thead>
                                             <tbody>
                                                 {menu.filter((m) => !m.archived).map((m) => (
-                                                    <tr key={m.id}>
-                                                        <td><span className="ra-menu-name">{foodPic(m)}<b>{m.name}</b></span></td>
-                                                        <td>{m.category || 'Other'}</td>
-                                                        <td>{money(m.price)}</td>
-                                                        <td>{Number(m.stock) || 0}</td>
-                                                        <td><span className={`ra-status ${m.available ? 'on' : 'off'}`}>{m.available ? 'Available' : 'Unavailable'}</span></td>
-                                                        <td>
-                                                            <button className="ra-small" onClick={() => {
-                                                                const name = prompt('Food name:', m.name); if (!name) return
-                                                                const price = prompt('Price (₱):', m.price); if (!price) return
-                                                                const category = prompt('Category:', m.category || 'Other'); if (!category) return
-                                                                const desc = prompt('Description:', m.desc || ''); if (desc === null) return
-                                                                const n = Number(price)
-                                                                if (!name.trim() || !Number.isFinite(n) || n <= 0) return alert('Enter a valid name and price.')
-                                                                run(() => api.put(`/menu/${m.id}`, { name: name.trim(), price: n, category: category.trim() || 'Other', description: desc.trim(), emoji: m.emoji }), 'admin')
-                                                            }}>Edit</button>
-                                                            <button className="ra-small" onClick={() => { photoForRef.current = m.id; photoInputRef.current?.click() }}>Photo</button>
-                                                            <button className="ra-small" onClick={() => run(() => api.patch(`/menu/${m.id}/availability`, { is_available: !m.available }), 'admin')}>{m.available ? 'Disable' : 'Enable'}</button>
-                                                            <button className="ra-small danger" onClick={() => { if (confirm(`Archive ${m.name}?`)) run(() => api.patch(`/menu/${m.id}/archive`, { archived: true }), 'admin') }}>Archive</button>
-                                                        </td>
-                                                    </tr>
+                                                    <React.Fragment key={m.id}>
+                                                        <tr>
+                                                            <td><span className="ra-menu-name">{foodPic(m)}<b>{m.name}</b></span></td>
+                                                            <td>{m.category || 'Other'}</td>
+                                                            <td>{money(m.price)}</td>
+                                                            <td>{Number(m.stock) || 0}</td>
+                                                            <td><span className={`ra-status ${m.available ? 'on' : 'off'}`}>{m.available ? 'Available' : 'Unavailable'}</span></td>
+                                                            <td>
+                                                                <button className="ra-small" onClick={() => editId === m.id ? cancelEdit() : startEdit(m)}>{editId === m.id ? 'Cancel' : 'Edit'}</button>
+                                                                <button className="ra-small" onClick={() => { photoForRef.current = m.id; photoInputRef.current?.click() }}>Photo</button>
+                                                                <button className="ra-small" onClick={() => run(() => api.patch(`/menu/${m.id}/availability`, { is_available: !m.available }), 'admin')}>{m.available ? 'Disable' : 'Enable'}</button>
+                                                                <button className="ra-small danger" onClick={() => { if (confirm(`Archive ${m.name}?`)) run(() => api.patch(`/menu/${m.id}/archive`, { archived: true }), 'admin') }}>Archive</button>
+                                                            </td>
+                                                        </tr>
+                                                        {editId === m.id && (
+                                                            <tr>
+                                                                <td colSpan={6} style={{ background: '#fff8fb', padding: '14px 16px', borderBottom: '2px solid #f3dce8' }}>
+                                                                    <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 2fr auto', gap: '10px', alignItems: 'end' }}>
+                                                                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#77576a' }}>
+                                                                            Food name
+                                                                            <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} style={{ padding: '9px 11px', border: '1.5px solid #ecd4e0', borderRadius: 10, fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
+                                                                        </label>
+                                                                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#77576a' }}>
+                                                                            Category
+                                                                            <select value={editForm.category} onChange={(e) => setEditForm({ ...editForm, category: e.target.value })} style={{ padding: '9px 11px', border: '1.5px solid #ecd4e0', borderRadius: 10, fontSize: 12, fontFamily: 'inherit', outline: 'none' }}>
+                                                                                <option>Korean</option><option>Rice Meals</option><option>Noodles</option><option>Snacks</option><option>Drinks</option><option>Other</option>
+                                                                            </select>
+                                                                        </label>
+                                                                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#77576a' }}>
+                                                                            Price (₱)
+                                                                            <input type="number" min={1} max={9999} step=".01" value={editForm.price} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} style={{ padding: '9px 11px', border: '1.5px solid #ecd4e0', borderRadius: 10, fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
+                                                                        </label>
+                                                                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#77576a' }}>
+                                                                            Description
+                                                                            <input value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} style={{ padding: '9px 11px', border: '1.5px solid #ecd4e0', borderRadius: 10, fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
+                                                                        </label>
+                                                                        <button className="ra-primary" style={{ whiteSpace: 'nowrap', marginBottom: 1 }} onClick={handleEdit}>Save changes</button>
+                                                                    </div>
+                                                                    {editMsg && <p style={{ margin: '8px 0 0', fontSize: 11, color: '#b13b4c' }}>{editMsg}</p>}
+                                                                </td>
+                                                            </tr>
+                                                        )}
+                                                    </React.Fragment>
                                                 ))}
                                                 {!menu.filter((m) => !m.archived).length && <tr><td colSpan={6} className="ra-empty">No active menu items.</td></tr>}
                                             </tbody>
