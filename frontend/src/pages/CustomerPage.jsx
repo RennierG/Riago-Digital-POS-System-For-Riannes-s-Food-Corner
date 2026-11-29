@@ -98,7 +98,7 @@ const CustomerPage = () => {
         }
     }
 
-    const myOrders = orders.filter((o) => o.type === 'Online' && o.customerId === session?.id).slice(0, 5)
+    const myOrders = orders
 
     if (loading) return <div className="empty-state">Loading...</div>
     if (error) return <div className="empty-state">Could not load data: {error}</div>
