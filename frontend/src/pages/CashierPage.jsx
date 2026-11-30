@@ -81,6 +81,9 @@ const CashierPage = () => {
                     {o.address && <span>{o.address}</span>}
                 </p>
             )}
+            {o.type === 'Counter' && o.customer && (
+                <p className="cx-cust"><b>{o.customer}</b></p>
+            )}
             <div className="cx-bottom">
                 <div className="cx-total">{money(o.total)}</div>
                 {o.rider && <span className="cx-rider">🛵 {o.rider}</span>}
